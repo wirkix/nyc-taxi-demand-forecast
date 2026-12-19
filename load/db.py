@@ -26,12 +26,14 @@ def get_engine() -> Engine:
     )
     connect_args: dict = {}
     # Aiven only accepts TLS connections; its CA cert is downloaded from the
-    # service's Overview page. verify-full also checks the hostname, so the
-    # connection can't be intercepted. Unset locally (docker Postgres has no
-    # TLS setup).
+    # service's Overview page. verify-ca, not verify-full: libpq 18 rejects
+    # Aiven's server cert outright ("certificate contains IP address with
+    # invalid length 16" -- it lists IPv6 SANs). The CA is private to the
+    # Aiven project, so only that project's servers pass anyway. Unset
+    # locally (docker Postgres has no TLS setup).
     ca_path = os.environ.get("PG_SSL_CA")
     if ca_path:
-        connect_args = {"sslmode": "verify-full", "sslrootcert": ca_path}
+        connect_args = {"sslmode": "verify-ca", "sslrootcert": ca_path}
     # pool_pre_ping: a connection left idle across a long download/aggregate
     # step may have been dropped server-side -- reconnect, don't fail mid-run.
     return sa.create_engine(url, connect_args=connect_args, pool_pre_ping=True)

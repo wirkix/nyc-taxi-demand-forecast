@@ -79,7 +79,8 @@ docker-compose.yml    local PostgreSQL 17 only
 - Every table needs a PK: `load/upsert.py`'s `ON CONFLICT` targets it, and
   a test asserts every table has one.
 - Aiven requires TLS: the refresh workflow writes the `PG_SSL_CA_PEM`
-  secret to a file and points `PG_SSL_CA` at it (`sslmode=verify-full`).
+  secret to a file and points `PG_SSL_CA` at it (`sslmode=verify-ca`;
+  libpq 18 rejects Aiven's cert under verify-full -- see load/db.py).
 - Aiven's free tier is 1 GB; hour x zone is ~100k rows/month, so
   `BACKFILL_START` defaults to 2024-01 (~3M rows).
 - Free services can be powered off after inactivity -- the weekly refresh
