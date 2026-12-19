@@ -105,8 +105,15 @@ docker-compose.yml    local PostgreSQL 17 only
   2024-01 backfill is ~200 MB -- more in Postgres, whose per-row overhead
   is larger). Mean backtest WAPE, 4 folds:
   total -- gradient boosting 9.5%, seasonal naive 14.5%, Prophet 18.1%.
-  Gradient boosting beats the baseline on every series; Prophet loses to
-  it everywhere except Queens. That's the honest result; don't tune the
+  Gradient boosting beat the baseline on every series; Prophet lost to
+  it everywhere except Queens.
+- **First Aiven Postgres run (2026-12-19, full backfill 2024-01..2026-10,
+  GitHub Actions, ~10.5 min):** with 34 months the baseline got much
+  harder to beat. Mean backtest WAPE (GB / naive / Prophet): total
+  5.8 / 6.2 / 18.8%, Manhattan 6.1 / 6.4 / 19.7%, Queens 10.7 / 13.4 /
+  15.8%, Bronx 27.1 / 31.3 / 58.0%, Brooklyn 18.3 / **18.2** / 41.2% --
+  Brooklyn is a tie the baseline narrowly wins. Prophet now loses to the
+  baseline on every series. That's the honest result; don't tune the
   report to hide it.
 - **Staten Island isn't forecast**: ~7k yellow-cab pickups in 19 months
   (~12/day), an all-zeros series. Dropped from `SERIES_IDS`; still in
