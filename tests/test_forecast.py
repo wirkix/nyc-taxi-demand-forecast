@@ -11,7 +11,7 @@ def _synthetic(weeks: int = 8) -> tuple[pd.Series, pd.DataFrame]:
     """A clean daily+weekly pattern the models should nail."""
     index = pd.date_range("2026-01-05", periods=weeks * 168, freq="h")
     daily = 100 + 80 * np.sin(2 * np.pi * (index.hour - 6) / 24)
-    weekly = np.where(index.dayofweek >= 5, 0.7, 1.0)
+    weekly = np.where(index.day_of_week >= 5, 0.7, 1.0)
     series = pd.Series(np.round(daily * weekly), index=index, name="y")
     weather = pd.DataFrame(
         {

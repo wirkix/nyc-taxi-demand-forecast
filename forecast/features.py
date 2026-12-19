@@ -62,16 +62,16 @@ def add_calendar_features(df: pd.DataFrame) -> pd.DataFrame:
     idx = df.index
     out = df.copy()
     out["hour"] = idx.hour
-    out["dow"] = idx.dayofweek
+    out["dow"] = idx.day_of_week
     out["month"] = idx.month
-    out["is_weekend"] = (idx.dayofweek >= 5).astype(int)
+    out["is_weekend"] = (idx.day_of_week >= 5).astype(int)
     ny_holidays = holidays.US(subdiv="NY", years=sorted(set(idx.year)))
     out["is_holiday"] = np.array([d in ny_holidays for d in idx.date], dtype=int)
     # Cyclical encodings so 23:00 sits next to 00:00 and Dec next to Jan.
     out["hour_sin"] = np.sin(2 * np.pi * idx.hour / 24)
     out["hour_cos"] = np.cos(2 * np.pi * idx.hour / 24)
-    out["doy_sin"] = np.sin(2 * np.pi * idx.dayofyear / 365.25)
-    out["doy_cos"] = np.cos(2 * np.pi * idx.dayofyear / 365.25)
+    out["doy_sin"] = np.sin(2 * np.pi * idx.day_of_year / 365.25)
+    out["doy_cos"] = np.cos(2 * np.pi * idx.day_of_year / 365.25)
     return out
 
 
