@@ -1,10 +1,10 @@
-"""Idempotent bulk upsert via INSERT ... ON DUPLICATE KEY UPDATE.
+"""Idempotent bulk upsert via INSERT ... ON CONFLICT DO UPDATE.
 
 Re-running any extract (a month TLC republished with corrections, an
 overlapping weather window) overwrites rows in place instead of erroring
-or duplicating. Uses the DBAPI cursor's executemany: PyMySQL rewrites an
-`INSERT ... VALUES (...)` statement into multi-row VALUES batches, one
-round trip per chunk rather than one per row.
+or duplicating. Uses the DBAPI cursor's executemany: psycopg 3 sends the
+rows in pipeline mode, so a chunk costs about one round trip rather than
+one per row.
 """
 
 from __future__ import annotations
@@ -19,21 +19,21 @@ CHUNK_ROWS = 5000
 
 
 def build_upsert_sql(table: str, columns: Sequence[str], key_columns: Sequence[str]) -> str:
-    cols = ", ".join(f"`{c}`" for c in columns)
+    cols = ", ".join(f'"{c}"' for c in columns)
     placeholders = ", ".join(["%s"] * len(columns))
+    keys = ", ".join(f'"{c}"' for c in key_columns)
     updates = [c for c in columns if c not in key_columns]
-    # A table that's all key columns still needs a no-op update clause.
-    update_clause = ", ".join(f"`{c}` = VALUES(`{c}`)" for c in updates) or (
-        f"`{key_columns[0]}` = `{key_columns[0]}`"
+    # A table that's all key columns has nothing to update.
+    action = (
+        "DO UPDATE SET " + ", ".join(f'"{c}" = EXCLUDED."{c}"' for c in updates)
+        if updates
+        else "DO NOTHING"
     )
-    return (
-        f"INSERT INTO `{table}` ({cols}) VALUES ({placeholders}) "
-        f"ON DUPLICATE KEY UPDATE {update_clause}"
-    )
+    return f'INSERT INTO "{table}" ({cols}) VALUES ({placeholders}) ON CONFLICT ({keys}) {action}'
 
 
 def _clean(value):
-    # NaN/NaT -> NULL; numpy scalars -> Python scalars PyMySQL can escape.
+    # NaN/NaT -> NULL; numpy scalars -> Python scalars psycopg can adapt.
     if value is None or value is pd.NaT:
         return None
     if isinstance(value, float) and math.isnan(value):

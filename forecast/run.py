@@ -1,4 +1,4 @@
-"""Forecast entrypoint: MySQL -> features -> backtest + forward forecast -> MySQL.
+"""Forecast entrypoint: Postgres -> features -> backtest + forward forecast -> Postgres.
 
 Per series (total + each borough): rolling-origin backtest of every model,
 then refit on all history and forecast the `horizon` hours right after the

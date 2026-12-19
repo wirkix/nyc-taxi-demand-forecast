@@ -1,8 +1,7 @@
--- MySQL schema. Idempotent: safe to run on every pipeline start.
+-- PostgreSQL schema. Idempotent: safe to run on every pipeline start.
 --
--- Every table has an explicit PRIMARY KEY: Aiven for MySQL enforces
--- sql_require_primary_key=ON (so does docker-compose.yml's local MySQL,
--- to catch a missing one before it reaches Aiven).
+-- Every table has an explicit PRIMARY KEY: load/upsert.py's
+-- ON CONFLICT clause targets it, so a table without one can't be loaded.
 --
 -- All *_hour columns are naive NYC local wall-clock time (see
 -- extract/weather.py for why that's consistent across both sources).
@@ -17,26 +16,28 @@ CREATE TABLE IF NOT EXISTS dim_zone (
 
 -- Grain: one row per (hour, pickup zone) with at least one trip. Hours
 -- with zero trips are absent, not stored as 0 -- forecast/features.py
--- fills them back in. ~100k rows/month; FLOAT (not DOUBLE) averages keep
--- a multi-year backfill well inside Aiven's 1 GB free-tier disk.
+-- fills them back in. ~100k rows/month; REAL (4-byte, not Postgres'
+-- 8-byte FLOAT) averages keep a multi-year backfill well inside Aiven's
+-- free-tier disk. No secondary (zone_id, hour) index: every reader scans
+-- the whole table through the borough view, and in Postgres that index
+-- cost ~5 MB/month for nothing.
 CREATE TABLE IF NOT EXISTS fact_hourly_pickups (
-    pickup_hour       DATETIME  NOT NULL,
-    zone_id           SMALLINT  NOT NULL,
-    trips             INT       NOT NULL,
-    avg_distance_mi   FLOAT     NULL,
-    avg_total_amount  FLOAT     NULL,
-    PRIMARY KEY (pickup_hour, zone_id),
-    KEY idx_zone_hour (zone_id, pickup_hour)
+    pickup_hour       TIMESTAMP  NOT NULL,
+    zone_id           SMALLINT   NOT NULL,
+    trips             INT        NOT NULL,
+    avg_distance_mi   REAL       NULL,
+    avg_total_amount  REAL       NULL,
+    PRIMARY KEY (pickup_hour, zone_id)
 );
 
 CREATE TABLE IF NOT EXISTS weather_hourly (
-    obs_hour               DATETIME  NOT NULL,
-    temperature_c          FLOAT     NULL,
-    precipitation_mm       FLOAT     NULL,
-    snowfall_cm            FLOAT     NULL,
-    wind_speed_kmh         FLOAT     NULL,
-    relative_humidity_pct  FLOAT     NULL,
-    weather_code           SMALLINT  NULL,
+    obs_hour               TIMESTAMP  NOT NULL,
+    temperature_c          REAL       NULL,
+    precipitation_mm       REAL       NULL,
+    snowfall_cm            REAL       NULL,
+    wind_speed_kmh         REAL       NULL,
+    relative_humidity_pct  REAL       NULL,
+    weather_code           SMALLINT   NULL,
     PRIMARY KEY (obs_hour)
 );
 
@@ -45,16 +46,16 @@ CREATE TABLE IF NOT EXISTS extract_log (
     source       VARCHAR(16)  NOT NULL,
     period       VARCHAR(16)  NOT NULL,
     rows_loaded  INT          NOT NULL,
-    loaded_at    DATETIME     NOT NULL,
+    loaded_at    TIMESTAMP    NOT NULL,
     PRIMARY KEY (source, period)
 );
 
 CREATE TABLE IF NOT EXISTS forecast_runs (
-    run_id         CHAR(32)  NOT NULL,
-    created_at     DATETIME  NOT NULL,
-    train_end      DATETIME  NOT NULL,
-    horizon_hours  SMALLINT  NOT NULL,
-    n_folds        SMALLINT  NOT NULL,
+    run_id         CHAR(32)   NOT NULL,
+    created_at     TIMESTAMP  NOT NULL,
+    train_end      TIMESTAMP  NOT NULL,
+    horizon_hours  SMALLINT   NOT NULL,
+    n_folds        SMALLINT   NOT NULL,
     PRIMARY KEY (run_id)
 );
 
@@ -64,8 +65,8 @@ CREATE TABLE IF NOT EXISTS forecast_predictions (
     run_id       CHAR(32)     NOT NULL,
     series_id    VARCHAR(32)  NOT NULL,
     model        VARCHAR(32)  NOT NULL,
-    target_hour  DATETIME     NOT NULL,
-    yhat         FLOAT        NOT NULL,
+    target_hour  TIMESTAMP    NOT NULL,
+    yhat         REAL         NOT NULL,
     PRIMARY KEY (run_id, series_id, model, target_hour)
 );
 
@@ -76,9 +77,9 @@ CREATE TABLE IF NOT EXISTS backtest_predictions (
     series_id    VARCHAR(32)  NOT NULL,
     model        VARCHAR(32)  NOT NULL,
     fold         SMALLINT     NOT NULL,
-    target_hour  DATETIME     NOT NULL,
-    y            FLOAT        NOT NULL,
-    yhat         FLOAT        NOT NULL,
+    target_hour  TIMESTAMP    NOT NULL,
+    y            REAL         NOT NULL,
+    yhat         REAL         NOT NULL,
     PRIMARY KEY (run_id, series_id, model, fold, target_hour)
 );
 
@@ -87,9 +88,9 @@ CREATE TABLE IF NOT EXISTS backtest_metrics (
     series_id  VARCHAR(32)  NOT NULL,
     model      VARCHAR(32)  NOT NULL,
     fold       SMALLINT     NOT NULL,
-    mae        FLOAT        NOT NULL,
-    rmse       FLOAT        NOT NULL,
-    wape       FLOAT        NOT NULL,
+    mae        REAL         NOT NULL,
+    rmse       REAL         NOT NULL,
+    wape       REAL         NOT NULL,
     PRIMARY KEY (run_id, series_id, model, fold)
 );
 

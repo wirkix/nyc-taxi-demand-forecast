@@ -12,7 +12,7 @@ NYC TLC monthly Parquet ──download──> DuckDB: clip to month, drop voids,
                                                    │
 Open-Meteo archive API ──hourly weather────────────┤
                                                    ▼
-                                      MySQL (Aiven free tier)
+                                   PostgreSQL (Aiven free tier)
                           dim_zone · fact_hourly_pickups · weather_hourly
                                                    │
                                                    ▼
@@ -23,7 +23,7 @@ Open-Meteo archive API ──hourly weather────────────�
           seasonal naive    gradient boosting (Poisson)    Prophet
                └───────────────────┴───────────────┬────────┘
                     rolling-origin backtests + forward forecast
-                           (written back to MySQL per run_id)
+                           (written back to Postgres per run_id)
                                                    │
                                                    ▼
            notebooks/report.ipynb ─papermill─> nbconvert ─> GitHub Pages
@@ -34,7 +34,7 @@ Open-Meteo archive API ──hourly weather────────────�
 
 - **Aggregate before loading.** Raw trips never reach the database: DuckDB
   reduces each monthly Parquet file straight to hour x zone grain, which
-  is what keeps a multi-year history inside a 1 GB free MySQL.
+  is what keeps a multi-year history inside a 1 GB free PostgreSQL.
 - **Direct week-ahead forecasting, no leakage.** Every feature for a target
   hour is known a full week before it: lags start at 168h, and rolling
   windows are shifted by the horizon. Shorter lags would score better in a
@@ -58,7 +58,7 @@ py -3.12 -m venv .venv          # or python3.12 -m venv .venv
 .venv/Scripts/activate          # or source .venv/bin/activate
 pip install -r requirements-dev.txt
 cp .env.example .env            # defaults match docker-compose.yml
-docker compose up -d --wait     # local MySQL 8.4
+docker compose up -d --wait     # local PostgreSQL 17
 ```
 
 Neither data source needs an API key.
@@ -84,11 +84,11 @@ ruff check . && ruff format --check .
 
 ## Deploying (Aiven + GitHub Actions)
 
-1. Create a free **Aiven for MySQL** service at https://aiven.io (no card
-   required). From its Overview page, copy host/port/user/password/database
-   and download the CA certificate.
-2. Add repository secrets: `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`,
-   `MYSQL_PASSWORD`, `MYSQL_DATABASE`, and `MYSQL_SSL_CA_PEM` (the CA
+1. Create a free **Aiven for PostgreSQL** service at https://aiven.io (no
+   card required). From its Overview page, copy host/port/user/password/
+   database and download the CA certificate.
+2. Add repository secrets: `PG_HOST`, `PG_PORT`, `PG_USER`,
+   `PG_PASSWORD`, `PG_DATABASE`, and `PG_SSL_CA_PEM` (the CA
    certificate's full text). Also add `AIVEN_API_TOKEN` (Aiven Console ->
    User profile -> Tokens): the weekly run calls the Aiven API with it as
    a keep-alive. If your project/service names differ, change

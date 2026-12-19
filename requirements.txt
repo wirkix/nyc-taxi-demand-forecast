@@ -4,8 +4,7 @@ duckdb
 pandas
 pyarrow
 SQLAlchemy
-PyMySQL
-cryptography
+psycopg[binary]
 holidays
 scikit-learn
 prophet

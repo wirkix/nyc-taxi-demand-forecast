@@ -4,7 +4,7 @@ TLC publishes one Parquet file per month (~60 MB, ~3.5M trips) on a public
 CloudFront bucket, no key needed, roughly two months behind real time.
 Raw files are only an intermediate: DuckDB aggregates each one straight to
 (pickup_hour, zone_id) grain (~100k rows/month) so the 3.5M trip rows
-never go through pandas or reach MySQL.
+never go through pandas or reach the database.
 """
 
 from __future__ import annotations
