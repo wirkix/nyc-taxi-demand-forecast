@@ -12,14 +12,15 @@ def test_build_upsert_sql_updates_only_non_key_columns():
         "fact_hourly_pickups", ["pickup_hour", "zone_id", "trips"], ["pickup_hour", "zone_id"]
     )
     assert sql == (
-        "INSERT INTO `fact_hourly_pickups` (`pickup_hour`, `zone_id`, `trips`) "
-        "VALUES (%s, %s, %s) ON DUPLICATE KEY UPDATE `trips` = VALUES(`trips`)"
+        'INSERT INTO "fact_hourly_pickups" ("pickup_hour", "zone_id", "trips") '
+        'VALUES (%s, %s, %s) ON CONFLICT ("pickup_hour", "zone_id") '
+        'DO UPDATE SET "trips" = EXCLUDED."trips"'
     )
 
 
-def test_build_upsert_sql_all_key_table_gets_noop_update():
+def test_build_upsert_sql_all_key_table_does_nothing_on_conflict():
     sql = build_upsert_sql("t", ["a", "b"], ["a", "b"])
-    assert sql.endswith("ON DUPLICATE KEY UPDATE `a` = `a`")
+    assert sql.endswith('ON CONFLICT ("a", "b") DO NOTHING')
 
 
 def test_dataframe_rows_converts_to_plain_python():
@@ -39,5 +40,5 @@ def test_schema_statements_all_have_primary_keys():
     statements = split_statements(SCHEMA_PATH.read_text(encoding="utf-8"))
     tables = [s for s in statements if s.startswith("CREATE TABLE")]
     assert len(tables) == 8
-    # Aiven enforces sql_require_primary_key -- a table without one fails there.
+    # The upsert's ON CONFLICT targets the PK -- a table without one can't load.
     assert all("PRIMARY KEY" in s for s in tables)

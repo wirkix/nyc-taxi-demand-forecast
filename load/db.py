@@ -1,4 +1,4 @@
-"""MySQL connection (Aiven in prod, docker-compose.yml locally)."""
+"""PostgreSQL connection (Aiven in prod, docker-compose.yml locally)."""
 
 from __future__ import annotations
 
@@ -17,26 +17,28 @@ def get_engine() -> Engine:
     # load_dotenv never overrides an already-set variable.
     load_dotenv()
     url = URL.create(
-        "mysql+pymysql",
-        username=os.environ["MYSQL_USER"],
-        password=os.environ["MYSQL_PASSWORD"],
-        host=os.environ["MYSQL_HOST"],
-        port=int(os.environ.get("MYSQL_PORT", "3306")),
-        database=os.environ["MYSQL_DATABASE"],
+        "postgresql+psycopg",
+        username=os.environ["PG_USER"],
+        password=os.environ["PG_PASSWORD"],
+        host=os.environ["PG_HOST"],
+        port=int(os.environ.get("PG_PORT", "5432")),
+        database=os.environ["PG_DATABASE"],
     )
     connect_args: dict = {}
     # Aiven only accepts TLS connections; its CA cert is downloaded from the
-    # service's Overview page. Unset locally (docker MySQL has no TLS setup).
-    ca_path = os.environ.get("MYSQL_SSL_CA")
+    # service's Overview page. verify-full also checks the hostname, so the
+    # connection can't be intercepted. Unset locally (docker Postgres has no
+    # TLS setup).
+    ca_path = os.environ.get("PG_SSL_CA")
     if ca_path:
-        connect_args["ssl"] = {"ca": ca_path}
+        connect_args = {"sslmode": "verify-full", "sslrootcert": ca_path}
     # pool_pre_ping: a connection left idle across a long download/aggregate
     # step may have been dropped server-side -- reconnect, don't fail mid-run.
     return sa.create_engine(url, connect_args=connect_args, pool_pre_ping=True)
 
 
 def split_statements(sql: str) -> list[str]:
-    """Split schema.sql on ';' (it has no procedures or string literals)."""
+    """Split schema.sql on ';' (it has no functions or string literals)."""
     lines = [line for line in sql.splitlines() if not line.strip().startswith("--")]
     return [stmt.strip() for stmt in "\n".join(lines).split(";") if stmt.strip()]
 

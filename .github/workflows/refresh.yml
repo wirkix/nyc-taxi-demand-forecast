@@ -4,8 +4,12 @@ name: Refresh
 # and the forward forecast, execute the report notebook, publish it to
 # GitHub Pages. TLC only publishes monthly, so most weeks the extract is a
 # no-op -- the run still matters as the keep-alive that stops Aiven from
-# powering off the free MySQL service for inactivity (DB traffic plus an
-# authenticated Aiven API call; see the "Aiven keep-alive" step).
+# powering off the free PostgreSQL service for inactivity (DB traffic plus
+# an authenticated Aiven API call; see the "Aiven keep-alive" step).
+#
+# GitHub also disables scheduled workflows after 60 days without repo
+# activity (it did, 2026-12). The last step re-enables this workflow via
+# the API on every run, which resets that clock without a dummy commit.
 on:
   schedule:
     - cron: "0 12 * * 1" # Mondays 12:00 UTC
@@ -22,25 +26,27 @@ jobs:
     # BACKFILL_START (~40s each); later runs take a few minutes.
     timeout-minutes: 120
     permissions:
+      actions: write # the "GitHub keep-alive" step
+      contents: read
       pages: write
       id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     env:
-      MYSQL_HOST: ${{ secrets.MYSQL_HOST }}
-      MYSQL_PORT: ${{ secrets.MYSQL_PORT }}
-      MYSQL_USER: ${{ secrets.MYSQL_USER }}
-      MYSQL_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
-      MYSQL_DATABASE: ${{ secrets.MYSQL_DATABASE }}
-      MYSQL_SSL_CA: ${{ github.workspace }}/aiven-ca.pem
+      PG_HOST: ${{ secrets.PG_HOST }}
+      PG_PORT: ${{ secrets.PG_PORT }}
+      PG_USER: ${{ secrets.PG_USER }}
+      PG_PASSWORD: ${{ secrets.PG_PASSWORD }}
+      PG_DATABASE: ${{ secrets.PG_DATABASE }}
+      PG_SSL_CA: ${{ github.workspace }}/aiven-ca.pem
       AIVEN_PROJECT: nyc-trips-and-weather
-      AIVEN_SERVICE: mysql-nyc-tlc
+      AIVEN_SERVICE: pg-nyc-tlc
     steps:
       - name: Check secrets
-        if: env.MYSQL_HOST == ''
+        if: env.PG_HOST == ''
         run: |
-          echo "::error::MYSQL_* secrets are not set -- see README 'Deploying'"
+          echo "::error::PG_* secrets are not set -- see README 'Deploying'"
           exit 1
       # Aiven warned about inactivity even with weekly DB traffic, so the
       # run also touches the Aiven platform API. Doubles as a clear failure
@@ -72,7 +78,7 @@ jobs:
       # parsed as shell.
       - name: Write Aiven CA cert
         env:
-          CA_PEM: ${{ secrets.MYSQL_SSL_CA_PEM }}
+          CA_PEM: ${{ secrets.PG_SSL_CA_PEM }}
         run: printf '%s\n' "$CA_PEM" > aiven-ca.pem
       - name: Extract + load
         run: python -m extract.run
@@ -89,3 +95,10 @@ jobs:
           path: site
       - id: deployment
         uses: actions/deploy-pages@v4
+      # Runs even when an earlier step failed: a broken pipeline should
+      # still be noticed, not silently disabled after 60 quiet days.
+      - name: GitHub keep-alive
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/refresh.yml/enable"

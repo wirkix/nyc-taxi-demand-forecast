@@ -1,4 +1,4 @@
-"""Extract + load entrypoint: TLC months and Open-Meteo weather -> MySQL.
+"""Extract + load entrypoint: TLC months and Open-Meteo weather -> PostgreSQL.
 
 Incremental by default: loads every published TLC month not yet in
 `extract_log` (starting at BACKFILL_START on an empty database), then
